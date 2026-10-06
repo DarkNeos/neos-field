@@ -4,7 +4,7 @@
   "count": 340,
   "format": "WebP",
   "encoder": "cwebp",
-  "encoderVersion": "1.6.0\nlibsharpyuv: 0.4.2",
+  "encoderVersion": "1.2.4",
   "quality": 85,
   "method": 6
 }
