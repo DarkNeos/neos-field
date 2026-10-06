@@ -23,7 +23,8 @@ sync_field_artwork:
   # 固定发行版，避免每日运行因转换器升级而重写全部图片。
   image: python:3.13-slim-bookworm
   tags:
-    - linux
+    # 萌卡的 linux 标签运行普通任务，docker 标签才会使用上面的镜像。
+    - docker
   resource_group: field-artwork
   before_script:
     - apt-get update

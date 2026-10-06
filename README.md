@@ -11,7 +11,7 @@ CI 拉取上游 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。所
 首次配置需要在 GitLab 完成以下设置：
 
 1. 使用 `main` 为默认分支，将仓库设为 public，使 Neos 能通过 HTTPS 拉取该素材依赖。
-2. 分配带 `linux` 标签、支持 Docker executor 的 Runner。
+2. 使用带 `docker` 标签的共享 Docker Runner，转换在指定镜像内运行。
 3. GitLab 12.9 不支持 `CI_JOB_TOKEN` 回写，使用只绑定本仓库的 deploy key 并允许写入。私钥以单行 Base64 保存为 masked、protected CI 变量 `FIELD_SYNC_SSH_KEY_B64`，`main` 设为受保护分支。SSH 使用 `ci/gitlab-known-hosts` 中已核对的服务器公钥，不在运行时重新信任未知主机。
 4. 创建 Pipeline schedule，目标 `main`、时区 `Asia/Shanghai`、cron `45 11 * * *`，即每天北京时间 11:45 检查上游。
 
