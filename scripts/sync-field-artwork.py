@@ -9,7 +9,7 @@ import tempfile
 
 UPSTREAM = "https://code.moenext.com/mycard/ygopro-images-field.git"
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "public/neos-assets/fields"
+OUTPUT = ROOT / "artwork"
 QUALITY = 85
 METHOD = 6
 
@@ -37,15 +37,16 @@ def synchronize(source: Path, revision: str | None, output: Path):
     output.parent.mkdir(parents=True, exist_ok=True)
     # 图片和清单在临时目录一起生成，转换失败时保留上一次可用的资源。
     with tempfile.TemporaryDirectory(prefix=".neos-filed-", dir=output.parent) as temp:
-        generated = Path(temp) / "fields"
-        generated.mkdir()
+        generated = Path(temp) / "artwork"
+        fields = generated / "public/neos-assets/fields"
+        fields.mkdir(parents=True)
 
         def convert(item):
             code, image = item
             subprocess.run(
                 [
                     "cwebp", "-quiet", "-q", str(QUALITY), "-m", str(METHOD),
-                    str(image), "-o", str(generated / f"{code}.webp"),
+                    str(image), "-o", str(fields / f"{code}.webp"),
                 ],
                 check=True,
             )

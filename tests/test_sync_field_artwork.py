@@ -32,6 +32,10 @@ def write_png(path):
     )
 
 
+def published_files(output):
+    return {str(p.relative_to(output)): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+
+
 @unittest.skipUnless(shutil.which("cwebp"), "需要安装 cwebp")
 class SynchronizeTest(unittest.TestCase):
     def setUp(self):
@@ -40,6 +44,7 @@ class SynchronizeTest(unittest.TestCase):
         root = Path(self.temp.name)
         self.source = root / "source"
         self.output = root / "published"
+        self.fields = self.output / "public/neos-assets/fields"
         self.source.mkdir()
 
     def test_converts_images_and_removes_deleted_artwork(self):
@@ -49,30 +54,30 @@ class SynchronizeTest(unittest.TestCase):
         sync.synchronize(self.source, "revision-1", self.output)
         self.assertEqual(json.loads((self.output / "manifest.json").read_text()), [123, 456])
         self.assertEqual(json.loads((self.output / "source.json").read_text())["revision"], "revision-1")
-        image = (self.output / "123.webp").read_bytes()
+        image = (self.fields / "123.webp").read_bytes()
         self.assertEqual(image[:4], b"RIFF")
         self.assertEqual(image[8:12], b"WEBP")
-        before = {p.name: p.read_bytes() for p in self.output.iterdir()}
+        before = published_files(self.output)
         sync.synchronize(self.source, "revision-1", self.output)
-        self.assertEqual(before, {p.name: p.read_bytes() for p in self.output.iterdir()})
+        self.assertEqual(before, published_files(self.output))
         (self.source / "456.PNG").unlink()
         sync.synchronize(self.source, "revision-2", self.output)
-        self.assertFalse((self.output / "456.webp").exists())
+        self.assertFalse((self.fields / "456.webp").exists())
         self.assertEqual(json.loads((self.output / "manifest.json").read_text()), [123])
 
     def test_failed_conversion_preserves_published_images_and_manifest(self):
         write_png(self.source / "123.png")
         sync.synchronize(self.source, "revision-1", self.output)
-        before = {p.name: p.read_bytes() for p in self.output.iterdir()}
+        before = published_files(self.output)
         (self.source / "456.png").write_bytes(b"invalid PNG")
         with self.assertRaises(subprocess.CalledProcessError):
             sync.synchronize(self.source, "revision-2", self.output)
-        self.assertEqual(before, {p.name: p.read_bytes() for p in self.output.iterdir()})
+        self.assertEqual(before, published_files(self.output))
 
     def test_empty_or_ambiguous_source_preserves_published_resources(self):
         write_png(self.source / "123.png")
         sync.synchronize(self.source, "revision-1", self.output)
-        before = {p.name: p.read_bytes() for p in self.output.iterdir()}
+        before = published_files(self.output)
         write_png(self.source / "00123.png")
         with self.assertRaises(ValueError):
             sync.synchronize(self.source, "revision-2", self.output)
@@ -80,7 +85,7 @@ class SynchronizeTest(unittest.TestCase):
         (self.source / "123.png").unlink()
         with self.assertRaises(ValueError):
             sync.synchronize(self.source, "revision-2", self.output)
-        self.assertEqual(before, {p.name: p.read_bytes() for p in self.output.iterdir()})
+        self.assertEqual(before, published_files(self.output))
 
 
 if __name__ == "__main__":

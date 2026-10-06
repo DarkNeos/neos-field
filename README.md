@@ -4,14 +4,21 @@ Neos 的场地图资源仓库。原始素材来自 [ygopro-images-field](https:/
 
 ## 自动同步
 
-GitHub Actions 每天在 UTC 03:45（北京时间 11:45）检查上游，也可在 [Sync field artwork](https://github.com/hexzhou/neos-filed/actions/workflows/sync-field-artwork.yml) 页面手动运行并指定上游分支或提交。转换脚本和测试修改后也会运行同步。
+GitLab CI 可通过 [Run pipeline](https://code.moenext.com/hex/neos-filed/-/pipelines/new) 手动运行，变量 `FIELD_REVISION` 用于指定上游分支或提交，默认 `master`。转换脚本和测试修改后也会运行同步，Merge Request 只运行测试。
 
-CI 拉取上游 `master` 的 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。所有图片转换成功后，才替换 WebP、清单和来源信息；上游删除的图片同步移除。没有内容变化时不创建提交。CI 使用 GitHub 提供的 `GITHUB_TOKEN` 提交，仅授予当前仓库的写入权限，无需设置个人令牌。
+CI 拉取上游 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。所有图片转换成功后，才替换 WebP、清单和来源信息；上游删除的图片同步移除。没有内容变化时不创建提交，生成提交带有 `[skip ci]`，避免同步循环。
 
-发布目录为 `public/neos-assets/fields/`：
+首次配置需要在 GitLab 完成以下设置：
 
-- `<卡号>.webp`：场地图。
-- `manifest.json`：按卡号排序的可用图片清单。
+1. 使用 `main` 为默认分支，将仓库设为 public，使 Neos 能通过 HTTPS 拉取该素材依赖。
+2. 分配带 `linux` 标签、支持 Docker executor 的 Runner。
+3. 若 GitLab 支持，启用当前项目的 [CI_JOB_TOKEN 仓库推送权限](https://docs.gitlab.com/ci/jobs/ci_job_token/#allow-git-push-requests-to-your-project-repository)。否则创建仅用于此项目、具有 `write_repository` 权限的项目访问令牌，保存为 masked、protected CI 变量 `FIELD_SYNC_TOKEN`，并保护 `main` 分支。
+4. 创建 Pipeline schedule，目标 `main`、时区 `Asia/Shanghai`、cron `45 11 * * *`，即每天北京时间 11:45 检查上游。
+
+所有生成内容都位于 `artwork/`，一次转换整体替换该目录：
+
+- `public/neos-assets/fields/<卡号>.webp`：可直接发布的场地图。
+- `manifest.json`：按卡号排序的可用图片清单，供前端导入。
 - `source.json`：上游地址、提交、数量、转换器版本和参数。
 
 ## 本地转换
@@ -40,4 +47,4 @@ git add neos-filed
 git commit -m "chore: update field artwork"
 ```
 
-Neos 的 Vite `publicDir` 指向 `neos-filed/public`，开发和生产构建均使用 `/neos-assets/fields/<卡号>.webp`。前端清单直接从同一子模块导入，避免清单和图片分别更新。
+Neos 的 Vite `publicDir` 指向 `neos-filed/artwork/public`，开发和生产构建均使用 `/neos-assets/fields/<卡号>.webp`。前端清单从 `neos-filed/artwork/manifest.json` 导入，和图片固定在同一子模块提交中。
