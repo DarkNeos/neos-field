@@ -12,7 +12,7 @@ CI 拉取上游 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。所
 
 1. 使用 `main` 为默认分支，将仓库设为 public，使 Neos 能通过 HTTPS 拉取该素材依赖。
 2. 分配带 `linux` 标签、支持 Docker executor 的 Runner。
-3. 若 GitLab 支持，启用当前项目的 [CI_JOB_TOKEN 仓库推送权限](https://docs.gitlab.com/ci/jobs/ci_job_token/#allow-git-push-requests-to-your-project-repository)。否则创建仅用于此项目、具有 `write_repository` 权限的项目访问令牌，保存为 masked、protected CI 变量 `FIELD_SYNC_TOKEN`，并保护 `main` 分支。
+3. GitLab 12.9 不支持 `CI_JOB_TOKEN` 回写，使用只绑定本仓库的 deploy key 并允许写入。私钥以单行 Base64 保存为 masked、protected CI 变量 `FIELD_SYNC_SSH_KEY_B64`，`main` 设为受保护分支。SSH 使用 `ci/gitlab-known-hosts` 中已核对的服务器公钥，不在运行时重新信任未知主机。
 4. 创建 Pipeline schedule，目标 `main`、时区 `Asia/Shanghai`、cron `45 11 * * *`，即每天北京时间 11:45 检查上游。
 
 所有生成内容都位于 `artwork/`，一次转换整体替换该目录：
