@@ -6,7 +6,9 @@ Neos 的场地图资源仓库。原始素材来自 [ygopro-images-field](https:/
 
 GitLab CI 可通过 [Run pipeline](https://code.moenext.com/hex/neos-filed/pipelines/new) 手动运行，变量 `FIELD_REVISION` 用于指定上游分支或提交，默认 `master`。转换脚本和测试修改后也会运行同步，Merge Request 只运行测试。
 
-CI 拉取上游 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。所有图片转换成功后，才替换 WebP、清单和来源信息；上游删除的图片同步移除。没有内容变化时不创建提交，生成提交带有 `[skip ci]`，避免同步循环。
+定时检查每次都会启动 CI，但先检查上游提交。上游提交、转换器版本和参数未变，且已发布资源完整时，跳过原图下载和转换。需要更新时，CI 拉取上游 `field/`，用 `cwebp -q 85 -m 6` 转换数字卡号图片。
+
+所有图片转换成功后，才替换 WebP、清单和来源信息；上游删除的图片同步移除。没有内容变化时不创建提交，生成提交带有 `[skip ci]`，避免同步循环。
 
 首次配置需要在 GitLab 完成以下设置：
 

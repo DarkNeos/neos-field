@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zlib
 
 spec = importlib.util.spec_from_file_location(
@@ -86,6 +87,42 @@ class SynchronizeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sync.synchronize(self.source, "revision-2", self.output)
         self.assertEqual(before, published_files(self.output))
+
+    def test_upstream_checks_skip_unchanged_artwork_and_apply_new_commits(self):
+        upstream = Path(self.temp.name) / "upstream"
+        field = upstream / "field"
+        field.mkdir(parents=True)
+        write_png(field / "123.png")
+        subprocess.run(["git", "init", "-q", "-b", "master", str(upstream)], check=True)
+
+        def commit(message):
+            subprocess.run(["git", "-C", str(upstream), "add", "."], check=True)
+            subprocess.run([
+                "git", "-C", str(upstream), "-c", "user.name=Field artwork test",
+                "-c", "user.email=field-test@example.invalid", "commit", "-q", "-m", message,
+            ], check=True)
+
+        commit("Initial field artwork")
+        with patch.object(sync, "UPSTREAM", str(upstream)):
+            sync.synchronize_upstream("master", self.output)
+            image = self.fields / "123.webp"
+            original_mtime = image.stat().st_mtime_ns
+            before = published_files(self.output)
+            sync.synchronize_upstream("master", self.output)
+            self.assertEqual(before, published_files(self.output))
+            self.assertEqual(original_mtime, image.stat().st_mtime_ns)
+
+            # 即使上游提交相同，缺失的资源也必须重新生成。
+            image.unlink()
+            sync.synchronize_upstream("master", self.output)
+            self.assertEqual(before, published_files(self.output))
+
+            write_png(field / "456.png")
+            (field / "123.png").unlink()
+            commit("Replace field artwork")
+            sync.synchronize_upstream("master", self.output)
+            self.assertEqual(json.loads((self.output / "manifest.json").read_text()), [456])
+            self.assertFalse(image.exists())
 
 
 if __name__ == "__main__":
