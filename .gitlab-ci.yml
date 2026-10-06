@@ -3,6 +3,8 @@ stages:
 
 variables:
   FIELD_REVISION: master
+  # GitLab 偶尔返回 HTTP 500，拉取仓库时最多尝试三次。
+  GET_SOURCES_ATTEMPTS: "3"
 
 workflow:
   rules:
