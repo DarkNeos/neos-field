@@ -1,0 +1,60 @@
+name: Sync field artwork
+
+on:
+  schedule:
+    - cron: '45 3 * * *' # 北京时间 11:45
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Upstream branch or commit
+        type: string
+        default: master
+  push:
+    branches: [main]
+    paths: [scripts/**, tests/**, .github/workflows/sync-field-artwork.yml]
+  pull_request:
+    paths: [scripts/**, tests/**, .github/workflows/sync-field-artwork.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp
+      - run: python3 -m unittest discover -s tests -v
+
+  sync:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: python:3.13-slim-bookworm # 与原发布环境使用相同的 cwebp 版本
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-field-artwork
+      cancel-in-progress: false
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git webp
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Convert field artwork
+        env:
+          FIELD_REVISION: ${{ inputs.revision || 'master' }}
+        run: python3 scripts/sync-field-artwork.py --revision "$FIELD_REVISION"
+      - name: Publish changed artwork
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git add -- artwork
+          if git diff --cached --quiet; then
+            echo 'Field artwork is already up to date.'
+            exit 0
+          fi
+          revision=$(python3 -c 'import json; print(json.load(open("artwork/source.json"))["revision"])')
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore: sync field artwork from $revision"
+          git push origin HEAD:main
